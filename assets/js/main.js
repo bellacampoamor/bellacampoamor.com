@@ -828,13 +828,30 @@
     });
   }
 
-  // Videotour: pas laden bij klikken
+  // Videotour: start automatisch (stil, in een lus) zodra hij in beeld komt, pauzeert buiten beeld.
+  // Bij 'minder beweging' of zonder IntersectionObserver: pas starten bij klikken.
   var vbox = document.getElementById("video");
   if (vbox) {
     var vv = vbox.querySelector("video"), vb = vbox.querySelector(".video-play");
-    vv.removeAttribute("controls");
-    vb.addEventListener("click", function () { vbox.classList.add("playing"); vv.setAttribute("controls", ""); vv.play(); });
-    vv.addEventListener("play", function () { vbox.classList.add("playing"); });
+    vv.muted = true; vv.loop = true;
+    vv.addEventListener("play", function () { vbox.classList.add("playing"); vv.setAttribute("controls", ""); });
+    var vtReduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!vtReduce && "IntersectionObserver" in window) {
+      vbox.classList.add("playing");
+      var vtVisible = false, vtAuto = false, vtUserPaused = false;
+      vv.addEventListener("pause", function () { if (!vtAuto) vtUserPaused = true; vtAuto = false; });
+      vv.addEventListener("play", function () { vtUserPaused = false; });
+      new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          vtVisible = e.isIntersecting;
+          if (vtVisible) { if (!vtUserPaused) { var pr = vv.play(); if (pr && pr.catch) pr.catch(function () {}); } }
+          else if (!vv.paused) { vtAuto = true; vv.pause(); }
+        });
+      }, { threshold: 0.25 }).observe(vbox);
+    } else {
+      vv.removeAttribute("controls");
+      vb.addEventListener("click", function () { vbox.classList.add("playing"); vv.setAttribute("controls", ""); vv.play(); });
+    }
   }
 
   // Contactformulier: Bella-video pas laden als hij echt zichtbaar is (verborgen op kleine schermen), stil bij 'minder beweging'
